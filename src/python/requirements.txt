@@ -6,3 +6,4 @@ pathspec==0.12.1
 pycparser==2.22
 pyhpke==0.6.2
 typing_extensions==4.14.1
+kyber-py==1.2.0

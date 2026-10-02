@@ -54,7 +54,7 @@ class VerifierTls:
             self.kex_shares.append(KeyShareEntry.create(group, share))
 
     def obtain_ticket(self) -> None:
-        options = DEFAULT_PROVER_CLIENT_OPTIONS.replace(send_psk=False, send_ech=False)
+        options = self.options.replace(send_psk=False, send_ech=False)
         with connect_client(self.server.hostname, self.server.port, options=options, rseed=self.rseed) as client:
             # the content of this message doesn't matter, but we need the server to respond with some application data
             # or else they may not send tickets. A basic HTTP get request will get a response from HTTPS servers.

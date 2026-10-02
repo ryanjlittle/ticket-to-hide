@@ -417,17 +417,20 @@ class BoundedSeqB16SeqKexSharesProverMsgData(SeqB16SeqKexSharesProverMsgData, Sp
         except UnpackError as e:
             raise e.above(src.got, {'bounded_size': length, 'data': e.partial}) from e
 
-class B16SeqB16SeqKexSharesProverMsgData(BoundedSeqB16SeqKexSharesProverMsgData):
-    _LENGTH_TYPES = (Uint16, )
+class Uint24(spec._Integral):
+    _BYTE_LENGTH = 3
 
-class KexSharesProverMsg(spec._SpecificSelectee[ProverMsgTypes, B16SeqB16SeqKexSharesProverMsgData]):
+class B24SeqB16SeqKexSharesProverMsgData(BoundedSeqB16SeqKexSharesProverMsgData):
+    _LENGTH_TYPES = (Uint24, )
+
+class KexSharesProverMsg(spec._SpecificSelectee[ProverMsgTypes, B24SeqB16SeqKexSharesProverMsgData]):
     _SELECT_TYPE = ProverMsgType
-    _DATA_TYPE = B16SeqB16SeqKexSharesProverMsgData
+    _DATA_TYPE = B24SeqB16SeqKexSharesProverMsgData
     _SELECTOR = ProverMsgTypes.KEX_SHARES
 
     @classmethod
     def create(cls, items:Iterable[Iterable[tuple[tls13.tls13_spec.NamedGroup,bytes]]]) -> Self:
-        return cls(data=B16SeqB16SeqKexSharesProverMsgData.create(items))
+        return cls(data=B24SeqB16SeqKexSharesProverMsgData.create(items))
 
     def uncreate(self) -> Iterable[Iterable[tuple[tls13.tls13_spec.NamedGroup,bytes]]]:
         return self.data.uncreate()
@@ -524,17 +527,17 @@ class BoundedSeqClientHelloValues(SeqClientHelloValues, Spec):
         except UnpackError as e:
             raise e.above(src.got, {'bounded_size': length, 'data': e.partial}) from e
 
-class B16SeqClientHelloValues(BoundedSeqClientHelloValues):
-    _LENGTH_TYPES = (Uint16, )
+class B24SeqClientHelloValues(BoundedSeqClientHelloValues):
+    _LENGTH_TYPES = (Uint24, )
 
-class TicketsVerifierMsg(spec._SpecificSelectee[VerifierMsgTypes, B16SeqClientHelloValues]):
+class TicketsVerifierMsg(spec._SpecificSelectee[VerifierMsgTypes, B24SeqClientHelloValues]):
     _SELECT_TYPE = VerifierMsgType
-    _DATA_TYPE = B16SeqClientHelloValues
+    _DATA_TYPE = B24SeqClientHelloValues
     _SELECTOR = VerifierMsgTypes.TICKETS
 
     @classmethod
     def create(cls, items:Iterable[tuple[str,tls13.tls13_spec.TicketInfo,bytes,Iterable[tls13.tls13_spec.KeyShareEntry]]]) -> Self:
-        return cls(data=B16SeqClientHelloValues.create(items))
+        return cls(data=B24SeqClientHelloValues.create(items))
 
     def uncreate(self) -> Iterable[tuple[str,tls13.tls13_spec.TicketInfo,bytes,Iterable[tls13.tls13_spec.KeyShareEntry]]]:
         return self.data.uncreate()
@@ -614,17 +617,17 @@ class BoundedAppKeySharesVerifierMsgData(AppKeySharesVerifierMsgData, Spec):
         except UnpackError as e:
             raise e.above(src.got, {'bounded_size': length, 'data': e.partial}) from e
 
-class B16AppKeySharesVerifierMsgData(BoundedAppKeySharesVerifierMsgData):
-    _LENGTH_TYPES = (Uint16, )
+class B24AppKeySharesVerifierMsgData(BoundedAppKeySharesVerifierMsgData):
+    _LENGTH_TYPES = (Uint24, )
 
-class AppKeySharesVerifierMsg(spec._SpecificSelectee[VerifierMsgTypes, B16AppKeySharesVerifierMsgData]):
+class AppKeySharesVerifierMsg(spec._SpecificSelectee[VerifierMsgTypes, B24AppKeySharesVerifierMsgData]):
     _SELECT_TYPE = VerifierMsgType
-    _DATA_TYPE = B16AppKeySharesVerifierMsgData
+    _DATA_TYPE = B24AppKeySharesVerifierMsgData
     _SELECTOR = VerifierMsgTypes.APP_KEY_SHARES
 
     @classmethod
     def create(cls, server_key_share:bytes, client_key_share:bytes) -> Self:
-        return cls(data=B16AppKeySharesVerifierMsgData.create(server_key_share, client_key_share))
+        return cls(data=B24AppKeySharesVerifierMsgData.create(server_key_share, client_key_share))
 
     def uncreate(self) -> tuple[bytes,bytes]:
         return self.data.uncreate()
@@ -691,17 +694,17 @@ class BoundedUint8(tls13.tls13_spec.Uint8, Spec):
         except UnpackError as e:
             raise e.above(src.got, {'bounded_size': length, 'data': e.partial}) from e
 
-class B16Uint8(BoundedUint8):
-    _LENGTH_TYPES = (Uint16, )
+class B24Uint8(BoundedUint8):
+    _LENGTH_TYPES = (Uint24, )
 
-class OkVerifierMsg(spec._SpecificSelectee[VerifierMsgTypes, B16Uint8]):
+class OkVerifierMsg(spec._SpecificSelectee[VerifierMsgTypes, B24Uint8]):
     _SELECT_TYPE = VerifierMsgType
-    _DATA_TYPE = B16Uint8
+    _DATA_TYPE = B24Uint8
     _SELECTOR = VerifierMsgTypes.OK
 
     @classmethod
     def create(cls, value:int) -> Self:
-        return cls(data=B16Uint8.create(value))
+        return cls(data=B24Uint8.create(value))
 
     def uncreate(self) -> int:
         return self.data.uncreate()
@@ -764,17 +767,17 @@ class BoundedUint32(tls13.tls13_spec.Uint32, Spec):
         except UnpackError as e:
             raise e.above(src.got, {'bounded_size': length, 'data': e.partial}) from e
 
-class B16Uint32(BoundedUint32):
-    _LENGTH_TYPES = (Uint16, )
+class B24Uint32(BoundedUint32):
+    _LENGTH_TYPES = (Uint24, )
 
-class MpcCommunicationVerifierMsg(spec._SpecificSelectee[VerifierMsgTypes, B16Uint32]):
+class MpcCommunicationVerifierMsg(spec._SpecificSelectee[VerifierMsgTypes, B24Uint32]):
     _SELECT_TYPE = VerifierMsgType
-    _DATA_TYPE = B16Uint32
+    _DATA_TYPE = B24Uint32
     _SELECTOR = VerifierMsgTypes.MPC_COMMUNICATION
 
     @classmethod
     def create(cls, value:int) -> Self:
-        return cls(data=B16Uint32.create(value))
+        return cls(data=B24Uint32.create(value))
 
     def uncreate(self) -> int:
         return self.data.uncreate()

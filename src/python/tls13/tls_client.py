@@ -510,6 +510,7 @@ class ClientHandshake(AbstractHandshake, PayloadProcessor):
                     except ValueError:
                         raise TlsError(f"no implementation for kex group {self.kex_group}")
                     kex_secret = kex.exchange(private, ext.data.pubkey)
+                    logger.info(f'negotiated kex alg {self.kex_group}')
                 case SupportedVersionsServerExtension():
                     assert ext.data.uncreate() == Version.TLS_1_3.value
                 case PreSharedKeyServerExtension():

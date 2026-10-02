@@ -24,7 +24,7 @@ specs: dict[str, GenSpec] = kwdict(
         MPC_COMMUNICATION = 99, # for benchmarking
     ),
 
-    ProverMsg = Select('ProverMsgType', 16)(
+    ProverMsg = Select('ProverMsgType', 24)(
         KEX_SHARES =
             Sequence(Bounded(16, Sequence(Struct(
                 group=NamedGroup,
@@ -32,7 +32,7 @@ specs: dict[str, GenSpec] = kwdict(
             )))),
     ),
 
-    VerifierMsg = Select('VerifierMsgType', 16)(
+    VerifierMsg = Select('VerifierMsgType', 24)(
         TICKETS = Sequence('ClientHelloValues'),
         APP_KEY_SHARES = Struct(
             server_key_share = Bounded(8, Raw),

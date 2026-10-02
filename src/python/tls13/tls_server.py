@@ -361,15 +361,15 @@ class _ServerHandshake(AbstractHandshake, PayloadProcessor):
                         kex_alg = get_kex_alg(entry.group)
                     except ValueError:
                         continue
-                    kex_private = kex_alg.gen_private(self.rgen)
+                    server_share, shared_secret = kex_alg.server_exchange(entry.pubkey, self.rgen)
                     logger.info(f'negotiated kex alg {entry.group}')
                     assert self._kex_info is None
                     self._kex_info = (
                         KeyShareServerExtension.create(
                             group  = entry.group,
-                            pubkey = kex_alg.get_public(kex_private),
+                            pubkey = server_share,
                         ),
-                        kex_alg.exchange(kex_private, entry.pubkey),
+                        shared_secret,
                     )
                     break
                 else:

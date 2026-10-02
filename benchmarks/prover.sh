@@ -9,8 +9,13 @@ RESET="\033[0m"
 
 NUM_TRIALS="$1"
 if [[ -z "$NUM_TRIALS" ]]; then
-    echo -e "${RED}Usage: $0 <number_of_trials>${RESET}"
+    echo -e "${RED}Usage: $0 <number_of_trials> [mlkem]${RESET}"
     exit 1
+fi
+
+MLKEM=false
+if [[ "$2" == "mlkem" ]]; then
+    MLKEM=true
 fi
 
 if [ -z "${BENCHMARK_SERVER_IP}" ]; then
@@ -48,8 +53,13 @@ for i in "${values[@]}"; do
     } > "${secrets_file}"
     
     for ((j=1; j<="${NUM_TRIALS}"; j++)); do
-        echo -e "${GREEN}Running prover benchmarks, ${i} servers. Iteration ${j}/${NUM_TRIALS}.${RESET}"
-        python3 -m tickettohide.run_prover "${server_file}" "${secrets_file}" "${BENCHMARK_FILE}"
+        if $MLKEM; then
+            echo -e "${GREEN}Running prover benchmarks with PQ key exchange, ${i} servers. Iteration ${j}/${NUM_TRIALS}.${RESET}"
+            python3 -m tickettohide.run_prover "${server_file}" "${secrets_file}" "${BENCHMARK_FILE}" "-mlkem"
+        else
+            echo -e "${GREEN}Running prover benchmarks without PQ key exchange, ${i} servers. Iteration ${j}/${NUM_TRIALS}.${RESET}"
+            python3 -m tickettohide.run_prover "${server_file}" "${secrets_file}" "${BENCHMARK_FILE}"
+        fi
     done
 
     rm "${server_file}" "${secrets_file}"

@@ -184,10 +184,11 @@ class ProverClient:
     bytes_received_preprocessing: int = 0
     rseed: int|None = None
 
-    def __init__(self, server: ServerID, rseed=None) -> None:
+    def __init__(self, server: ServerID, rseed=None, options: ClientOptions = DEFAULT_PROVER_CLIENT_OPTIONS) -> None:
         self.server = server
         self.app_data_in = DataBuffer()
         self.rseed = rseed
+        self.options = options
 
     def __del__(self):
         """Fallback way to close the socket. The expected use is to close the connection manually when it's no
@@ -212,7 +213,7 @@ class ProverClient:
             self.sock.close()
 
     def obtain_ech_config(self) -> None:
-        options = DEFAULT_PROVER_CLIENT_OPTIONS.replace(send_psk=False)
+        options = self.options.replace(send_psk=False)
 
         # run a client handshake on a temporary socket. This will fetch the first ECH config of the server (if one exists)
         with connect_client(self.server.hostname, self.server.port, options=options, rseed=self.rseed) as client:
@@ -416,7 +417,8 @@ class ProverCryptoManager:
         self,
         servers: list[ServerID],
         secrets: ProverSecrets,
-        rseed: int|None = None
+        rseed: int|None = None,
+        options: ClientOptions = DEFAULT_PROVER_CLIENT_OPTIONS,
     ) -> None:
         self.servers = servers
         self.secrets = secrets
@@ -426,9 +428,9 @@ class ProverCryptoManager:
         for i, server in enumerate(servers):
             rseed = None if rseed is None else rseed + i
             if i == secrets.index:
-                self.clients.append(TwoPCClient(server, rseed))
+                self.clients.append(TwoPCClient(server, rseed, options=options))
             else:
-                self.clients.append(DummyClient(server, rseed))
+                self.clients.append(DummyClient(server, rseed, options=options))
 
     @property
     def twopc_client(self) -> TwoPCClient:
@@ -763,8 +765,8 @@ def compute_binder_val(chello: ClientHelloHandshake, binder_key: bytes, csuite: 
     return binder_val
 
 # For benchmarking
-def plain_tls_connect(server: ServerID) -> None:
-    options = DEFAULT_PROVER_CLIENT_OPTIONS.replace(send_psk=False, send_ech=False)
+def plain_tls_connect(server: ServerID, options: ClientOptions = DEFAULT_PROVER_CLIENT_OPTIONS) -> None:
+    options = options.replace(send_psk=False, send_ech=False)
     with connect_client(server.hostname, server.port, options=options) as client:
         req = http_get_req(server.hostname, '/')
         client.send(req)
@@ -772,7 +774,7 @@ def plain_tls_connect(server: ServerID) -> None:
         client.close_notify()
 
 # For benchmarking
-def run_tls_connections(servers: list[ServerID]) -> None:
+def run_tls_connections(servers: list[ServerID], options: ClientOptions = DEFAULT_PROVER_CLIENT_OPTIONS) -> None:
     with ThreadPoolExecutor(max_workers=len(servers)) as executor:
-        futures = [executor.submit(plain_tls_connect,server) for server in servers]
+        futures = [executor.submit(plain_tls_connect, server, options=options) for server in servers]
     [f.result() for f in futures]

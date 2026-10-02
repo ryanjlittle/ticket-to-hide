@@ -30,6 +30,8 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDFExpand
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat, PrivateFormat, NoEncryption, \
     load_der_public_key, load_pem_private_key
 from cryptography.x509.oid import NameOID
+from kyber_py.ml_kem.ml_kem import ML_KEM
+from kyber_py.ml_kem.default_parameters import DEFAULT_PARAMETERS
 
 from tls13.tls_common import *
 from tls13.tls13_spec import (
@@ -57,12 +59,16 @@ _PycaEdPrivateKey = Ed25519PrivateKey | Ed448PrivateKey
 _PycaSigPrivateKey = _PycaEdPrivateKey | EllipticCurvePrivateKey | RSAPrivateKey
 
 class KexAlg(ABC):
+    """Captures key exchange and KEM modes. gen_private/get_public/exchange are client operations. server_exchange is
+    a server operation that produces a response message and the shared secret."""
     @abstractmethod
     def gen_private(self, rgen: Random) -> bytes: ...
     @abstractmethod
     def get_public(self, private: bytes) -> bytes: ...
     @abstractmethod
     def exchange(self, private: bytes, public: bytes) -> bytes: ...
+    @abstractmethod
+    def server_exchange(self, client_share: bytes, rgen: Random) -> tuple[bytes, bytes]: ...
 
 @dataclass(frozen=True)
 class _XKex(KexAlg):
@@ -96,6 +102,63 @@ class _XKex(KexAlg):
                 return prikey.exchange(pubkey)
         raise ValueError("incompatible key types for exchange {prikey} and {pubkey}")
 
+    @override
+    def server_exchange(self, client_share: bytes, rgen: Random) -> tuple[bytes, bytes]:
+        private = self.gen_private(rgen)
+        return self.get_public(private), self.exchange(private, client_share)
+
+class _X25519MLKEM768(KexAlg):
+    """RFC 10024"""
+    _EK_SIZE = 1184
+    _DK_SIZE = 2400
+    _CT_SIZE = 1088
+    _X_SIZE = 32
+    _PRIVATE_SIZE = _EK_SIZE + _DK_SIZE + _X_SIZE
+    _x25519 = _XKex(X25519PrivateKey, X25519PublicKey, _X_SIZE)
+
+    @staticmethod
+    def _mlkem(rgen: Random | None = None) -> ML_KEM:
+        kem = ML_KEM(DEFAULT_PARAMETERS["ML768"])
+        if rgen is not None:
+            kem.random_bytes = rgen.randbytes
+        return kem
+
+    @override
+    def gen_private(self, rgen: Random) -> bytes:
+        ek, dk = self._mlkem(rgen).keygen()
+        return ek + dk + self._x25519.gen_private(rgen)
+
+    @override
+    def get_public(self, private: bytes) -> bytes:
+        if len(private) != self._PRIVATE_SIZE:
+            raise ValueError("invalid X25519MLKEM768 private state length")
+        return private[:self._EK_SIZE] + self._x25519.get_public(private[-self._X_SIZE:])
+
+    @override
+    def server_exchange(self, client_share: bytes, rgen: Random) -> tuple[bytes, bytes]:
+        if len(client_share) != self._EK_SIZE + self._X_SIZE:
+            raise ValueError("invalid X25519MLKEM768 client share length")
+        x_private = self._x25519.gen_private(rgen)
+        x_public = self._x25519.get_public(x_private)
+        x_secret = self._x25519.exchange(x_private, client_share[self._EK_SIZE:])
+        kem_secret, ciphertext = self._mlkem(rgen).encaps(client_share[:self._EK_SIZE])
+        return ciphertext + x_public, kem_secret + x_secret
+
+    @override
+    def exchange(self, private: bytes, public: bytes) -> bytes:
+        # complete the client exchange using the server ciphertext/share.
+        if len(private) != self._PRIVATE_SIZE:
+            raise ValueError("invalid X25519MLKEM768 private state length")
+        if len(public) != self._CT_SIZE + self._X_SIZE:
+            raise ValueError("invalid X25519MLKEM768 server share length")
+        x_secret = self._x25519.exchange(private[-self._X_SIZE:], public[self._CT_SIZE:])
+        try:
+            kem_secret = self._mlkem().decaps(
+                private[self._EK_SIZE:-self._X_SIZE], public[:self._CT_SIZE])
+        except Exception as e:
+            raise TlsError("ML-KEM-768 decapsulation failed") from e
+        return kem_secret + x_secret
+
 
 def get_kex_alg(group: NamedGroup) -> KexAlg:
     """Given a NamedGroup, returns an object to do key exchange.
@@ -103,17 +166,21 @@ def get_kex_alg(group: NamedGroup) -> KexAlg:
         kex.gen_private(rgen) -> private
         kex.get_public(private) -> public
         kex.exchange(private, public) -> shared_secret
+        kex.server_exchange(client_share, rgen) -> (server_share, shared_secret)
     """
     match group:
         case NamedGroup.X25519:
             return _XKex(X25519PrivateKey, X25519PublicKey, 32)
         case NamedGroup.X448:
             return _XKex(X448PrivateKey, X448PublicKey, 56)
+        case NamedGroup.X25519MLKEM768:
+            return _X25519MLKEM768()
         case _:
             raise ValueError(f"no implementation for key exchange in {group}")
 
 
 DEFAULT_KEX_GROUPS: tuple[NamedGroup,...] = (
+    NamedGroup.X25519MLKEM768,
     NamedGroup.X25519,
     NamedGroup.SECP256R1,
     NamedGroup.X448,

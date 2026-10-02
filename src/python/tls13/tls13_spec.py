@@ -286,6 +286,7 @@ class NamedGroups(enum.IntEnum):
     SECP521R1 = 25
     X25519 = 29
     X448 = 30
+    X25519MLKEM768 = 4588
     FFDHE2048 = 256
     FFDHE3072 = 257
     FFDHE4096 = 258
@@ -310,6 +311,7 @@ class NamedGroup(spec._NamedConstBase[NamedGroups]):
     SECP521R1: 'NamedGroup'
     X25519: 'NamedGroup'
     X448: 'NamedGroup'
+    X25519MLKEM768: 'NamedGroup'
     FFDHE2048: 'NamedGroup'
     FFDHE3072: 'NamedGroup'
     FFDHE4096: 'NamedGroup'

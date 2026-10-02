@@ -4,9 +4,10 @@ import time
 
 from tls13.tls_common import *
 from tls13.tls_server import ServerID
+from tls13.tls13_spec import NamedGroup
 
 from tickettohide.prover import Prover
-from tickettohide.prover_crypto import ProverSecrets
+from tickettohide.prover_crypto import ProverSecrets, DEFAULT_PROVER_CLIENT_OPTIONS
 
 def main():
     parser = argparse.ArgumentParser(description="Runs the prover program")
@@ -16,9 +17,12 @@ def main():
     parser.add_argument("benchmark_file", nargs="?", help="CSV file for output results")
     parser.add_argument("-main_port", nargs="?", type=int, default=8000, help="Port for high-level communication with verifier")
     parser.add_argument("-mpc_port", nargs="?", type=int, default=8001, help="Port for communicating with verifier for MPC computations")
+    parser.add_argument("-mlkem", "--mlkem", action="store_true", help="Use X25519MLKEM768 key exchange (default: X25519)")
     parser.add_argument("-rseed", nargs="?", type=int, default=None, help="Random number generator seed")
 
     args = parser.parse_args()
+    group = NamedGroup.X25519MLKEM768 if args.mlkem else NamedGroup.X25519
+    options = DEFAULT_PROVER_CLIENT_OPTIONS.replace(kex_groups=[group], kex_shares=[group])
 
     server_ids = []
     with open(args.servers, "r") as f:
@@ -35,7 +39,7 @@ def main():
         queries=queries
     )
 
-    with Prover(server_ids, prover_secrets, benchmark_file=args.benchmark_file, port=args.main_port, mpc_port=args.mpc_port, rseed=args.rseed) as prover:
+    with Prover(server_ids, prover_secrets, benchmark_file=args.benchmark_file, port=args.main_port, mpc_port=args.mpc_port, rseed=args.rseed, options=options) as prover:
         prover.run()
 
 if __name__ == '__main__':

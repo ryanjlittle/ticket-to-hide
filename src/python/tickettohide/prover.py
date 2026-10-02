@@ -3,7 +3,7 @@ from enum import IntEnum
 from time import perf_counter, time, sleep
 import csv
 
-from tls13.tls13_spec import ContentType, RecordHeader
+from tls13.tls13_spec import ContentType, RecordHeader, ClientOptions
 from tls13.tls_common import *
 from tls13.tls_crypto import get_cipher_alg
 from tls13.tls_records import InnerPlaintext, DEFAULT_LEGACY_VERSION
@@ -13,7 +13,7 @@ from tickettohide.mpc_tls import ProverMPC
 from tickettohide.proof_common import *
 from tickettohide.proof_connections import VerifierConnection
 from tickettohide.proof_spec import TicketsVerifierMsg, KexSharesProverMsg, OkVerifierMsg, MpcCommunicationVerifierMsg
-from tickettohide.prover_crypto import ProverSecrets, ProverCryptoManager, run_tls_connections
+from tickettohide.prover_crypto import ProverSecrets, ProverCryptoManager, run_tls_connections, DEFAULT_PROVER_CLIENT_OPTIONS
 
 class ProverState(IntEnum):
     INIT              = 0
@@ -58,14 +58,16 @@ class Prover:
                  port: int = 8000,
                  mpc_port: int = 8001,
                  rseed: int|None = None,
+                 options: ClientOptions = DEFAULT_PROVER_CLIENT_OPTIONS,
                  ) -> None:
         self.servers = servers
         self.secrets = secrets
         self.benchmark_file = benchmark_file
         self.rseed = rseed
+        self.options = options
         self.perf_times = dict()
         self.verifier_connection = VerifierConnection(hostname, port)
-        self.crypto_manager = ProverCryptoManager(servers, secrets, rseed)
+        self.crypto_manager = ProverCryptoManager(servers, secrets, rseed, options=options)
         self.mpc_manager = ProverMPC(len(servers), mpc_port)
 
     def __enter__(self) -> Self:
@@ -290,7 +292,7 @@ class Prover:
         logger.info(f'timing plain TLS 1.3 connection')
 
         self.perf_times["PLAIN_TLS_START"] = perf_counter()
-        run_tls_connections(self.servers)
+        run_tls_connections(self.servers, options=self.options)
         self.perf_times["PLAIN_TLS_END"] = perf_counter()
 
         # Timing measurements
