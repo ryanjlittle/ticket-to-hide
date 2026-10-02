@@ -68,7 +68,7 @@ We provide Python scripts `src/python/tickettohide/run_prover.py` and `src/pytho
 
 The prover script has two required arguments and several optional arguments. For a summary, the script can be run with the `-h` flag, which produces the following output:
 ```
-usage: run_prover.py [-h] [-main_port [MAIN_PORT]] [-mpc_port [MPC_PORT]] [-rseed [RSEED]]
+usage: run_prover.py [-h] [-main_port [MAIN_PORT]] [-mpc_port [MPC_PORT]] [mlkem] [-rseed [RSEED]]
                      servers secrets [benchmark_file]
 
 Runs the prover program
@@ -83,6 +83,7 @@ options:
   -main_port [MAIN_PORT]
                         Port for high-level communication with verifier
   -mpc_port [MPC_PORT]  Port for communicating with verifier for MPC computations
+  -mlkem                If set, uses X25519MLKEM768 (post-quantum) key exhange. Otherwise uses X25519 key exchange.
 ```
 
 The two required arguments are `servers` file and a `secrets` file, which have specific format requirements. The servers file contains a list of _N_ servers, line-delineated, represented in the form <HOST>:<PORT>. We include an example in `src/python/servers_5.txt`. The secrets file contains the index of the prover's real server on the first line, followed by _N_ base64-encoded query messages for each server. We include an example in `src/python/servers_5.txt`, in which all queries are the same message.
@@ -93,7 +94,7 @@ The verifier has one required argument, and its usage is as follows:
 
 ```
 usage: run_verifier.py [-h] [-prover_host [PROVER_HOST]] [-main_port [MAIN_PORT]]
-                       [-mpc_port [MPC_PORT]] [-rseed [RSEED]]
+                       [-mpc_port [MPC_PORT]] [-mlkem] [-rseed [RSEED]]
                        servers
 positional arguments:
   servers               File containing a list of server hostnames and ports
@@ -105,6 +106,7 @@ options:
   -main_port [MAIN_PORT]
                         Port for high-level communication with prover
   -mpc_port [MPC_PORT]  Port for communicating with prover for MPC computations
+  -mlkem                If set, uses X25519MLKEM768 (post-quantum) key exhange. Otherwise uses X25519 key exchange.
 ```
 
 The `servers`, `main_port` and `mpc_port` arguments should be the same as the ones passed to the prover. By default, the main port is 8000, the MPC port is 8001.
@@ -161,6 +163,11 @@ To start the experiment with 10 iterations, run
 ./benchmarks/prover.sh 10
 ```
 
+By default, benchmarks are run using X25519 key exchange. To run the benchmarks using post-quantum key exchange (X25519MLKEM768), add `mlkem` as a second argument:
+```
+./benchmarks/prover.sh 10 mlkem
+```
+
 #### 3. Run verifier
 Switch to the machine to run the prover, or open a new console if running locally. Now set the `BENCHMARK_SERVER_IP` environment variable to the same value used for the prover. Additionally, set the `BENCHMARK_PROVER_IP` environment variable to the IP address of the prover (or 0.0.0.0 for local testing):
 
@@ -172,6 +179,8 @@ Start the experiment with the same number of iterations as the prover:
 ```
 ./benchmarks/verifier.sh 10
 ```
+
+Optionally add `mlkem` as a second argument to run with post-quantum key exchange. The prover must be using the same key exchange mode. The server script supports either mode.
 
 Running the full experiment may take a few minutes. The results will be written to a file `benchmarks/results_XXX.csv` on the prover machine, where XXX is a UNIX timestamp.
 
