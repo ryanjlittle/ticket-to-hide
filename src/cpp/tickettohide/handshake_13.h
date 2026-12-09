@@ -58,6 +58,9 @@ public:
     Integer zk_shts_hash;
     Integer zk_cats_hash;
     Integer zk_sats_hash;
+    // the transcript hashes the inner HMAC digests above must have been computed from
+    Integer zk_hs_session_hash;
+    Integer zk_app_session_hash;
     Integer zk_client_iv;
     Integer zk_server_iv;
     Integer zk_client_key;
@@ -257,6 +260,7 @@ public:
         zk_index = Integer(INDEX_LEN*8, index, PROVER);
         zk_chts_hash = Integer(HASH_LEN*8, chts_hmac_internal_hash, PROVER);
         zk_shts_hash = Integer(HASH_LEN*8, shts_hmac_internal_hash, PROVER);
+        zk_hs_session_hash = Integer(HASH_LEN*8, hs_hash_buf, PROVER);
         sync_zk_gc<IO>();
         switch_to_gc();
 
@@ -312,6 +316,7 @@ public:
         switch_to_zk();
         zk_cats_hash = Integer(HASH_LEN*8, cats_hmac_internal_hash, PROVER);
         zk_sats_hash = Integer(HASH_LEN*8, sats_hmac_internal_hash, PROVER);
+        zk_app_session_hash = Integer(HASH_LEN*8, app_hash_buf, PROVER);
         sync_zk_gc<IO>();
         switch_to_gc();
 
@@ -371,7 +376,8 @@ public:
         Integer& chts_zk,
         Integer& shts_zk,
         const vector<unsigned char*> &handshake_secrets,
-        const vector<uint32_t*> &outer_hashes
+        const vector<uint32_t*> &outer_hashes,
+        int party
         ) {
 
         Integer real_hs_sec(HASH_LEN*8, 0);
@@ -395,6 +401,17 @@ public:
         }
 
         prf.compute_chts_shts_opt(chts_zk, shts_zk, outer_hash, zk_chts_hash, zk_shts_hash);
+
+        // The optimized circuit takes the inner HMAC digests as prover inputs. Bind them to the
+        // labels and to one committed transcript hash: recompute both secrets from the handshake
+        // secret without the optimization and require the same outputs. A digest of any other
+        // message would be a collision in the outer compression.
+        Integer chts_ref, shts_ref;
+        prf.init(prf.tth_hmac, real_hs_sec);
+        prf.derive_secret(chts_ref, CHTS_LABEL, zk_hs_session_hash, HASH_LEN);
+        prf.derive_secret(shts_ref, SHTS_LABEL, zk_hs_session_hash, HASH_LEN);
+        check_zero<IO>(chts_ref ^ chts_zk, party);
+        check_zero<IO>(shts_ref ^ shts_zk, party);
     }
 
     inline void prove_application_keys(
@@ -422,6 +439,15 @@ public:
         Integer zk_cats;
         Integer zk_sats;
         prf.compute_cats_sats_opt(zk_cats, zk_sats, outer_hash, zk_cats_hash, zk_sats_hash);
+
+        // as in prove_handshake_secrets: the inner digests are those of the two labels and one
+        // committed transcript hash
+        Integer cats_ref, sats_ref;
+        prf.init(prf.tth_hmac, real_master_sec);
+        prf.derive_secret(cats_ref, CATS_LABEL, zk_app_session_hash, HASH_LEN);
+        prf.derive_secret(sats_ref, SATS_LABEL, zk_app_session_hash, HASH_LEN);
+        check_zero<IO>(cats_ref ^ zk_cats, party);
+        check_zero<IO>(sats_ref ^ zk_sats, party);
 
         prf.compute_application_keys(zk_client_key,
                                      zk_client_iv,

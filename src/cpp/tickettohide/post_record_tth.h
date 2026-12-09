@@ -128,7 +128,7 @@ class PostRecordTTH {
 
     inline void prove_and_check_chts_shts() {
         // call a function in hs to prove chts and shts computations
-        hs->prove_handshake_secrets(chts, shts, hs_secs, hs_hmac_outer_hashes);
+        hs->prove_handshake_secrets(chts, shts, hs_secs, hs_hmac_outer_hashes, party);
     }
 
     inline void prove_and_check_master_sec() {
